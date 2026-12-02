@@ -9,6 +9,19 @@ const GH_DB_PATH = 'server/data/news.json';
 
 let cachedStaticDb = null;
 
+function broadcastStaticChange(eventName, data = {}) {
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const ch = new BroadcastChannel('usa_news_live');
+      ch.postMessage({ eventName, data });
+      ch.close();
+    }
+  } catch {}
+  try {
+    window.dispatchEvent(new CustomEvent('usa_news_local_update', { detail: { eventName, data } }));
+  } catch {}
+}
+
 export function getGitHubToken() {
   try {
     return localStorage.getItem(GH_TOKEN_KEY) || '';
@@ -104,13 +117,15 @@ async function commitToGitHub(mutatorFn, commitMessage) {
   return { pushed: true };
 }
 
-async function mutateStaticDb(mutatorFn, commitMessage) {
+async function mutateStaticDb(mutatorFn, commitMessage, eventName = 'articles_updated', eventData = {}) {
   const db = await loadStaticDb();
   const result = mutatorFn(db);
   cachedStaticDb = db;
   try {
     localStorage.setItem(STATIC_OVERRIDE_KEY, JSON.stringify(db));
   } catch {}
+
+  broadcastStaticChange(eventName, eventData);
 
   const token = getGitHubToken();
   if (token) {
@@ -276,7 +291,7 @@ export async function updateTicker(ticker) {
     const { publishedToGitHub } = await mutateStaticDb((db) => {
       db.breakingTicker = ticker;
       return ticker;
-    }, 'Admin: Update breaking news ticker');
+    }, 'Admin: Update breaking news ticker', 'ticker_updated', { ticker });
     return { success: true, ticker, publishedToGitHub };
   }
 
@@ -369,13 +384,46 @@ export async function loginAdmin(passcode) {
 // Server-Sent Events listener for real-time live sync
 export function subscribeToLiveUpdates(onMessage) {
   if (isGitHubPages) {
+    const handleStorage = (e) => {
+      if (e.key === STATIC_OVERRIDE_KEY) {
+        cachedStaticDb = null;
+        onMessage('articles_updated', { source: 'local-storage' });
+      }
+    };
+    const handleLocalCustom = (e) => {
+      cachedStaticDb = null;
+      const detail = e.detail || {};
+      onMessage(detail.eventName || 'articles_updated', detail.data || {});
+    };
+
+    let bc = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        bc = new BroadcastChannel('usa_news_live');
+        bc.onmessage = (msg) => {
+          cachedStaticDb = null;
+          const { eventName, data } = msg.data || {};
+          onMessage(eventName || 'articles_updated', data || {});
+        };
+      }
+    } catch {}
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('usa_news_local_update', handleLocalCustom);
+
     const poll = setInterval(() => {
       if (!localStorage.getItem(STATIC_OVERRIDE_KEY)) {
         cachedStaticDb = null;
         onMessage('articles_updated', { source: 'github-pages-refresh' });
       }
     }, 60000);
-    return () => clearInterval(poll);
+
+    return () => {
+      clearInterval(poll);
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('usa_news_local_update', handleLocalCustom);
+      if (bc) bc.close();
+    };
   }
 
   const eventSource = new EventSource(`${API_BASE}/stream`);

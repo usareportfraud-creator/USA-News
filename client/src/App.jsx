@@ -122,11 +122,14 @@ export default function App() {
     const targetPath = path === '/'
       ? (window.location.pathname.replace(/\/admin\/?$/, '') || '/')
       : path;
-    if (window.location.pathname !== targetPath) {
+    if (path === '/' && window.location.hash) {
+      window.history.pushState({}, '', targetPath);
+    } else if (window.location.pathname !== targetPath) {
       window.history.pushState({}, '', targetPath);
     }
     setCurrentRoute(targetPath);
     setSelectedArticle(null);
+    loadData();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
