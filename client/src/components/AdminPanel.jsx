@@ -31,7 +31,10 @@ import {
   fetchStats,
   fetchSettings,
   updateSettings,
-  syncRssNow
+  syncRssNow,
+  isGitHubPages,
+  getGitHubToken,
+  setGitHubToken
 } from '../api';
 
 const CATEGORIES = ['US', 'Politics', 'Business', 'Tech', 'Entertainment', 'Sports', 'Opinion', 'Health'];
@@ -83,6 +86,7 @@ export default function AdminPanel({ onExitAdmin, onLogout, liveConnected }) {
     adminPasscode: ''
   });
   const [settingsSaved, setSettingsSaved] = useState(false);
+  const [ghTokenInput, setGhTokenInput] = useState(() => getGitHubToken());
 
   const loadData = async () => {
     try {
@@ -748,6 +752,27 @@ export default function AdminPanel({ onExitAdmin, onLogout, liveConnected }) {
               />
               <p className="text-[11px] text-zinc-400 mt-1">Default passcode is <code className="text-red-600 font-bold">admin123</code></p>
             </div>
+
+            {isGitHubPages && (
+              <div className="p-4 bg-zinc-50 border border-zinc-200 rounded space-y-2">
+                <label className="block text-xs font-bold text-zinc-800 uppercase">
+                  GitHub Pages Live Publish Token (Optional)
+                </label>
+                <input
+                  type="password"
+                  placeholder="ghp_... (GitHub Personal Access Token with repo write access)"
+                  value={ghTokenInput}
+                  onChange={(e) => {
+                    setGhTokenInput(e.target.value);
+                    setGitHubToken(e.target.value);
+                  }}
+                  className="w-full bg-white border border-zinc-300 rounded px-3 py-2 text-xs font-mono focus:outline-none focus:border-red-600"
+                />
+                <p className="text-[11px] text-zinc-500 leading-relaxed">
+                  Without a token, Admin changes save to your browser preview only. Adding your GitHub token (stored only in your browser) lets edits commit directly to GitHub so all visitors see them live in ~45 seconds.
+                </p>
+              </div>
+            )}
 
             <div className="pt-4 border-t border-zinc-200 flex items-center justify-between">
               {settingsSaved ? (

@@ -1,15 +1,130 @@
 const isDevVite = typeof window !== 'undefined' && window.location.port === '5173';
-const isGitHubPages = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
+export const isGitHubPages = typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
 const API_BASE = isDevVite ? 'http://localhost:4000/api' : '/api';
+
+const STATIC_OVERRIDE_KEY = 'usa_news_static_override_v1';
+const GH_TOKEN_KEY = 'usa_news_gh_token';
+const GH_REPO = 'usareportfraud-creator/USA-News';
+const GH_DB_PATH = 'server/data/news.json';
 
 let cachedStaticDb = null;
 
+export function getGitHubToken() {
+  try {
+    return localStorage.getItem(GH_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setGitHubToken(token) {
+  try {
+    if (token && token.trim()) {
+      localStorage.setItem(GH_TOKEN_KEY, token.trim());
+    } else {
+      localStorage.removeItem(GH_TOKEN_KEY);
+    }
+  } catch {}
+}
+
+function encodeBase64Utf8(str) {
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function decodeBase64Utf8(b64) {
+  const binary = atob(b64.replace(/\n/g, ''));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 async function loadStaticDb() {
   if (cachedStaticDb) return cachedStaticDb;
+
+  try {
+    const saved = localStorage.getItem(STATIC_OVERRIDE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && Array.isArray(parsed.articles)) {
+        cachedStaticDb = parsed;
+        return cachedStaticDb;
+      }
+    }
+  } catch {}
+
   const res = await fetch(`./data/news.json?t=${Date.now()}`);
   if (!res.ok) throw new Error('Failed to load static news data');
   cachedStaticDb = await res.json();
   return cachedStaticDb;
+}
+
+async function commitToGitHub(mutatorFn, commitMessage) {
+  const token = getGitHubToken();
+  if (!token) return { pushed: false };
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    'Content-Type': 'application/json'
+  };
+
+  const getRes = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${GH_DB_PATH}?ref=main`, {
+    headers
+  });
+  if (!getRes.ok) {
+    const errText = await getRes.text();
+    throw new Error(`GitHub API read failed (${getRes.status}): ${errText}`);
+  }
+  const fileData = await getRes.json();
+  const remoteDb = JSON.parse(decodeBase64Utf8(fileData.content));
+  mutatorFn(remoteDb);
+
+  const putRes = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${GH_DB_PATH}`, {
+    method: 'PUT',
+    headers,
+    body: JSON.stringify({
+      message: commitMessage,
+      content: encodeBase64Utf8(JSON.stringify(remoteDb, null, 2)),
+      sha: fileData.sha,
+      branch: 'main'
+    })
+  });
+
+  if (!putRes.ok) {
+    const errText = await putRes.text();
+    throw new Error(`GitHub API save failed (${putRes.status}): ${errText}`);
+  }
+  return { pushed: true };
+}
+
+async function mutateStaticDb(mutatorFn, commitMessage) {
+  const db = await loadStaticDb();
+  const result = mutatorFn(db);
+  cachedStaticDb = db;
+  try {
+    localStorage.setItem(STATIC_OVERRIDE_KEY, JSON.stringify(db));
+  } catch {}
+
+  const token = getGitHubToken();
+  if (token) {
+    await commitToGitHub(mutatorFn, commitMessage);
+  }
+  return { result, publishedToGitHub: Boolean(token) };
+}
+
+async function safeParseJson(res) {
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('Backend API server is not reachable (static hosting mode).');
+  }
+  return res.json();
 }
 
 async function fetchJsonWithStaticFallback(url, staticBuilder) {
@@ -19,11 +134,9 @@ async function fetchJsonWithStaticFallback(url, staticBuilder) {
   }
   try {
     const res = await fetch(url);
-    const contentType = res.headers.get('content-type') || '';
-    if (!res.ok || !contentType.includes('application/json')) {
-      throw new Error('Backend unavailable');
-    }
-    return await res.json();
+    const data = await safeParseJson(res);
+    if (!res.ok) throw new Error(data.message || 'Request failed');
+    return data;
   } catch {
     const db = await loadStaticDb();
     return staticBuilder(db);
@@ -71,28 +184,84 @@ export async function fetchArticle(id) {
 }
 
 export async function createArticle(payload) {
+  if (isGitHubPages) {
+    const newId = 'art-' + Date.now();
+    const { result, publishedToGitHub } = await mutateStaticDb((db) => {
+      const newArticle = {
+        id: newId,
+        slug: (payload.title || 'story').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) + '-' + Date.now().toString(36),
+        title: payload.title || 'Untitled Story',
+        summary: payload.summary || '',
+        content: payload.content || '',
+        category: payload.category || 'US',
+        author: payload.author || 'US News 24 Staff',
+        imageUrl: payload.imageUrl || 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=1200&q=80',
+        imageCaption: payload.imageCaption || '',
+        publishedAt: new Date().toISOString(),
+        isBreaking: Boolean(payload.isBreaking),
+        isFeatured: Boolean(payload.isFeatured),
+        isLive: false,
+        views: 0,
+        source: 'editorial',
+        sourceUrl: payload.sourceUrl || ''
+      };
+      if (newArticle.isFeatured && Array.isArray(db.articles)) {
+        db.articles.forEach(a => { a.isFeatured = false; });
+      }
+      db.articles = [newArticle, ...(db.articles || [])];
+      return newArticle;
+    }, `Admin: Create article "${payload.title}"`);
+    return { success: true, article: result, publishedToGitHub };
+  }
+
   const res = await fetch(`${API_BASE}/articles`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
-  return res.json();
+  return safeParseJson(res);
 }
 
 export async function updateArticle(id, payload) {
+  if (isGitHubPages) {
+    const { result, publishedToGitHub } = await mutateStaticDb((db) => {
+      if (!Array.isArray(db.articles)) return null;
+      const idx = db.articles.findIndex(a => a.id === id);
+      if (idx === -1) return null;
+      if (payload.isFeatured) {
+        db.articles.forEach(a => { a.isFeatured = false; });
+      }
+      db.articles[idx] = {
+        ...db.articles[idx],
+        ...payload,
+        updatedAt: new Date().toISOString()
+      };
+      return db.articles[idx];
+    }, `Admin: Update article ${id}`);
+    return { success: true, article: result, publishedToGitHub };
+  }
+
   const res = await fetch(`${API_BASE}/articles/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
-  return res.json();
+  return safeParseJson(res);
 }
 
 export async function deleteArticle(id) {
+  if (isGitHubPages) {
+    const { publishedToGitHub } = await mutateStaticDb((db) => {
+      db.articles = (db.articles || []).filter(a => a.id !== id);
+      return true;
+    }, `Admin: Delete article ${id}`);
+    return { success: true, publishedToGitHub };
+  }
+
   const res = await fetch(`${API_BASE}/articles/${id}`, {
     method: 'DELETE'
   });
-  return res.json();
+  return safeParseJson(res);
 }
 
 export async function fetchTicker() {
@@ -103,12 +272,20 @@ export async function fetchTicker() {
 }
 
 export async function updateTicker(ticker) {
+  if (isGitHubPages) {
+    const { publishedToGitHub } = await mutateStaticDb((db) => {
+      db.breakingTicker = ticker;
+      return ticker;
+    }, 'Admin: Update breaking news ticker');
+    return { success: true, ticker, publishedToGitHub };
+  }
+
   const res = await fetch(`${API_BASE}/ticker`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ticker })
   });
-  return res.json();
+  return safeParseJson(res);
 }
 
 export async function fetchStats() {
@@ -140,19 +317,39 @@ export async function fetchSettings() {
 }
 
 export async function updateSettings(settings) {
+  if (isGitHubPages) {
+    const { publishedToGitHub } = await mutateStaticDb((db) => {
+      db.settings = { ...(db.settings || {}), ...settings };
+      return db.settings;
+    }, 'Admin: Update site settings');
+    return { success: true, settings, publishedToGitHub };
+  }
+
   const res = await fetch(`${API_BASE}/settings`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(settings)
   });
-  return res.json();
+  return safeParseJson(res);
 }
 
 export async function syncRssNow() {
+  if (isGitHubPages) {
+    cachedStaticDb = null;
+    try {
+      localStorage.removeItem(STATIC_OVERRIDE_KEY);
+    } catch {}
+    const db = await loadStaticDb();
+    return {
+      success: true,
+      result: { added: 0, total: (db.articles || []).length, note: 'Refreshed from latest GitHub Pages build' }
+    };
+  }
+
   const res = await fetch(`${API_BASE}/sync-rss`, {
     method: 'POST'
   });
-  return res.json();
+  return safeParseJson(res);
 }
 
 export async function loginAdmin(passcode) {
@@ -166,16 +363,17 @@ export async function loginAdmin(passcode) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ passcode })
   });
-  return res.json();
+  return safeParseJson(res);
 }
 
 // Server-Sent Events listener for real-time live sync
 export function subscribeToLiveUpdates(onMessage) {
   if (isGitHubPages) {
-    // Poll static news.json every 60s when hosted on GitHub Pages
     const poll = setInterval(() => {
-      cachedStaticDb = null;
-      onMessage('articles_updated', { source: 'github-pages-refresh' });
+      if (!localStorage.getItem(STATIC_OVERRIDE_KEY)) {
+        cachedStaticDb = null;
+        onMessage('articles_updated', { source: 'github-pages-refresh' });
+      }
     }, 60000);
     return () => clearInterval(poll);
   }
