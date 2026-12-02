@@ -1,0 +1,61 @@
+name: Deploy USA News 24 to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  schedule:
+    # Automatically fetch fresh US news & redeploy every 15 minutes
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install server dependencies
+        run: npm --prefix server install
+
+      - name: Fetch latest US RSS news for static site
+        run: node server/scripts/sync-static.js
+
+      - name: Install client dependencies
+        run: npm --prefix client install
+
+      - name: Build client for GitHub Pages
+        run: npm --prefix client run build
+
+      - name: Enable SPA routing (404.html fallback)
+        run: cp client/dist/index.html client/dist/404.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: client/dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

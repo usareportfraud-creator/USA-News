@@ -119,10 +119,13 @@ export default function App() {
   }, [loadData]);
 
   const navigateTo = (path) => {
-    if (window.location.pathname !== path) {
-      window.history.pushState({}, '', path);
+    const targetPath = path === '/'
+      ? (window.location.pathname.replace(/\/admin\/?$/, '') || '/')
+      : path;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
     }
-    setCurrentRoute(path);
+    setCurrentRoute(targetPath);
     setSelectedArticle(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -149,7 +152,12 @@ export default function App() {
   // -------------------------------------------------------------
   // DEDICATED ADMIN PANEL PAGE ROUTE (/admin)
   // -------------------------------------------------------------
-  if (currentRoute === '/admin') {
+  const isAdminRoute =
+    currentRoute.endsWith('/admin') ||
+    currentRoute.endsWith('/admin/') ||
+    window.location.hash === '#/admin';
+
+  if (isAdminRoute) {
     if (!isAdminAuthenticated) {
       return (
         <AdminLoginPage
