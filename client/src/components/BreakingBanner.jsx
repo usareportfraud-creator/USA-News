@@ -18,15 +18,11 @@ export default function BreakingBanner({ tickerText, lastUpdated, onRefresh }) {
           <span>{tickerText}</span>
         </div>
 
-        {/* Refresh / Update Indicator */}
-        <button
-          onClick={onRefresh}
-          className="shrink-0 flex items-center space-x-1 text-[11px] bg-red-800 hover:bg-red-900 text-red-100 px-2 py-0.5 rounded transition"
-          title="Click to check for newest breaking updates"
-        >
-          <RefreshCw className="w-3 h-3" />
-          <span className="hidden md:inline">Live Ticker</span>
-        </button>
+        {/* Live Automatic Updates Status */}
+        <div className="shrink-0 flex items-center space-x-1.5 text-[10px] sm:text-[11px] bg-red-950/70 border border-red-800/80 text-red-200 px-2 py-0.5 rounded font-mono select-none">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-live" />
+          <span>AUTO-UPDATED 24/7</span>
+        </div>
       </div>
     </div>
   );

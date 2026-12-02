@@ -1,5 +1,67 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Clock, Share2, Bookmark, Check, Copy, Eye, Flame } from 'lucide-react';
+import { ArrowLeft, Clock, Share2, Bookmark, Check, Copy, Eye, Flame, ExternalLink, Link as LinkIcon } from 'lucide-react';
+
+function getDisplayImage(url) {
+  if (!url || typeof url !== 'string' || url.includes('pixel') || url.includes('tracking') || !url.startsWith('http')) {
+    return 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=1200&q=80';
+  }
+  return url;
+}
+
+// Converts markdown links [Label](url) and raw URLs (https://...) into active clickable hyperlinks
+export function renderFormattedText(text) {
+  if (!text || typeof text !== 'string') return text;
+
+  // Regex matches [Link Text](https?://...) OR raw (https?://[^\s]+)
+  const tokenRegex = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]+[^<.,:;"')\]\s])/g;
+  const elements = [];
+  let lastIndex = 0;
+  let match;
+
+  while ((match = tokenRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      elements.push(text.substring(lastIndex, match.index));
+    }
+
+    if (match[1] && match[2]) {
+      // Markdown link [Label](URL)
+      elements.push(
+        <a
+          key={match.index}
+          href={match[2]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[#CC0000] underline font-semibold hover:text-[#990000] transition-colors inline-flex items-center space-x-0.5"
+        >
+          <span>{match[1]}</span>
+          <ExternalLink className="w-3 h-3 inline ml-0.5 opacity-80" />
+        </a>
+      );
+    } else if (match[3]) {
+      // Raw URL
+      elements.push(
+        <a
+          key={match.index}
+          href={match[3]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[#CC0000] underline font-semibold hover:text-[#990000] transition-colors break-all inline-flex items-center space-x-0.5"
+        >
+          <span>{match[3]}</span>
+          <ExternalLink className="w-3 h-3 inline ml-0.5 opacity-80" />
+        </a>
+      );
+    }
+
+    lastIndex = tokenRegex.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    elements.push(text.substring(lastIndex));
+  }
+
+  return elements.length > 0 ? elements : text;
+}
 
 export default function ArticleDetail({ article, relatedArticles = [], onBack, onSelectArticle }) {
   const [copied, setCopied] = useState(false);
@@ -8,7 +70,8 @@ export default function ArticleDetail({ article, relatedArticles = [], onBack, o
   if (!article) return null;
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(window.location.href);
+    const shareUrl = window.location.origin + '?article=' + (article.id || article.slug);
+    navigator.clipboard.writeText(shareUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
@@ -67,7 +130,7 @@ export default function ArticleDetail({ article, relatedArticles = [], onBack, o
         {/* Lead Excerpt */}
         {article.summary && (
           <p className="text-lg sm:text-xl text-zinc-700 font-serif leading-relaxed mb-6 font-normal">
-            {article.summary}
+            {renderFormattedText(article.summary)}
           </p>
         )}
 
@@ -109,9 +172,13 @@ export default function ArticleDetail({ article, relatedArticles = [], onBack, o
           <figure className="mb-8">
             <div className="relative aspect-[16/9] overflow-hidden rounded-xs bg-zinc-100 shadow-sm">
               <img
-                src={article.imageUrl}
+                src={getDisplayImage(article.imageUrl)}
                 alt={article.title}
                 className="w-full h-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=1200&q=80';
+                }}
               />
             </div>
             {article.imageCaption && (
@@ -130,23 +197,24 @@ export default function ArticleDetail({ article, relatedArticles = [], onBack, o
             {article.content ? (
               article.content.split('\n\n').map((paragraph, idx) => (
                 <p key={idx} className={idx === 0 ? "first-letter:float-left first-letter:text-5xl first-letter:pr-3 first-letter:font-black first-letter:text-[#CC0000]" : ""}>
-                  {paragraph}
+                  {renderFormattedText(paragraph)}
                 </p>
               ))
             ) : (
-              <p>{article.summary}</p>
+              <p>{renderFormattedText(article.summary)}</p>
             )}
 
             {article.sourceUrl && (
-              <div className="mt-8 pt-4 border-t border-zinc-200 text-xs text-zinc-500 font-sans">
-                Source Dispatch:{' '}
+              <div className="mt-8 pt-4 border-t border-zinc-200 text-xs text-zinc-600 font-sans flex items-center space-x-2">
+                <span className="font-bold uppercase tracking-wider text-zinc-400">Source Dispatch:</span>
                 <a
                   href={article.sourceUrl}
                   target="_blank"
-                  rel="noreferrer"
-                  className="text-red-600 hover:underline font-semibold"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center space-x-1 text-[#CC0000] hover:text-[#990000] font-bold underline transition-colors"
                 >
-                  View Wire Source Coverage
+                  <span>{article.sourceUrl.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] || 'View Original Source Coverage'}</span>
+                  <ExternalLink className="w-3.5 h-3.5 ml-0.5 inline" />
                 </a>
               </div>
             )}

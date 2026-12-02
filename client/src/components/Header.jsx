@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Radio, Shield, Globe, Sun, X, Bell } from 'lucide-react';
+import { Search, Radio, Globe, Sun, X } from 'lucide-react';
 
 const CATEGORIES = [
   'All',
@@ -16,7 +16,6 @@ const CATEGORIES = [
 export default function Header({
   activeCategory,
   onSelectCategory,
-  onOpenAdmin,
   searchQuery,
   onSearchChange,
   liveConnected
@@ -77,23 +76,14 @@ export default function Header({
             </div>
           </div>
 
-          {/* Right: Live Connection & Admin Access */}
+          {/* Right: Live Connection Indicator */}
           <div className="flex items-center space-x-3">
-            <div className="flex items-center space-x-1.5 px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[11px]">
+            <div className="flex items-center space-x-1.5 px-2.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[11px]">
               <span className={`w-2 h-2 rounded-full ${liveConnected ? 'bg-emerald-500 animate-pulse-live' : 'bg-amber-500'}`} />
               <span className="font-semibold text-zinc-300">
-                {liveConnected ? 'LIVE FEED ACTIVE' : 'CONNECTING...'}
+                {liveConnected ? 'LIVE NEWSWIRE 24/7' : 'CONNECTING...'}
               </span>
             </div>
-
-            <button
-              onClick={onOpenAdmin}
-              className="flex items-center space-x-1.5 bg-red-600 hover:bg-red-700 text-white font-bold px-2.5 py-0.5 rounded text-[11px] transition duration-150 shadow-sm"
-              title="Open Admin Newsroom"
-            >
-              <Shield className="w-3 h-3" />
-              <span>ADMIN PANEL</span>
-            </button>
           </div>
         </div>
       </div>

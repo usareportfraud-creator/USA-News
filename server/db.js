@@ -195,20 +195,86 @@ const DEFAULT_DB = {
     siteName: "USA NEWS 24",
     tagline: "Live Breaking News & In-Depth American Reporting",
     autoSyncEnabled: true,
-    syncIntervalMinutes: 5,
+    syncIntervalMinutes: 1,
     lastSync: null,
     adminPasscode: "admin123",
     rssFeeds: [
-      { name: "NPR US News", url: "https://feeds.npr.org/1001/rss.xml", enabled: true, category: "US" },
+      { name: "NPR US National News", url: "https://feeds.npr.org/1001/rss.xml", enabled: true, category: "US" },
       { name: "CNN Top Stories", url: "http://rss.cnn.com/rss/cnn_topstories.rss", enabled: true, category: "US" },
+      { name: "CBS News US", url: "https://www.cbsnews.com/latest/rss/main", enabled: true, category: "US" },
+      { name: "CNN Politics", url: "http://rss.cnn.com/rss/cnn_allpolitics.rss", enabled: true, category: "Politics" },
       { name: "NPR Politics", url: "https://feeds.npr.org/1014/rss.xml", enabled: true, category: "Politics" },
-      { name: "NPR Business", url: "https://feeds.npr.org/1006/rss.xml", enabled: true, category: "Business" },
-      { name: "NPR Tech", url: "https://feeds.npr.org/1019/rss.xml", enabled: true, category: "Tech" }
+      { name: "NPR Business & Economy", url: "https://feeds.npr.org/1006/rss.xml", enabled: true, category: "Business" },
+      { name: "CNN Tech", url: "http://rss.cnn.com/rss/cnn_tech.rss", enabled: true, category: "Tech" },
+      { name: "NPR Technology & AI", url: "https://feeds.npr.org/1019/rss.xml", enabled: true, category: "Tech" },
+      { name: "NPR Culture & Entertainment", url: "https://feeds.npr.org/1008/rss.xml", enabled: true, category: "Entertainment" },
+      { name: "Yahoo Sports National", url: "https://sports.yahoo.com/rss/", enabled: true, category: "Sports" },
+      { name: "NPR Sports Wire", url: "https://feeds.npr.org/1055/rss.xml", enabled: true, category: "Sports" },
+      { name: "NPR Health & Science", url: "https://feeds.npr.org/1128/rss.xml", enabled: true, category: "Health" },
+      { name: "NPR American Opinion", url: "https://feeds.npr.org/1057/rss.xml", enabled: true, category: "Opinion" }
     ]
   },
   breakingTicker: "BREAKING NEWS: US Supreme Court delivers landmark 7-2 privacy ruling on AI surveillance • Federal Reserve signals continued economic stability as job growth tops expectations • NASA unveils Artemis lunar module in Florida",
   articles: SEED_ARTICLES
 };
+
+const CATEGORY_IMAGES = {
+  US: [
+    "https://images.unsplash.com/photo-1508873696983-2df570464756?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1485738422979-f5c462d49f74?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1515165562839-978bbcf18277?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1501594907352-04cda38ebc29?auto=format&fit=crop&w=1200&q=80"
+  ],
+  Politics: [
+    "https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1520690214124-2405c5217036?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1555848962-6e79363ec58f?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1575320181282-9afab399332c?auto=format&fit=crop&w=1200&q=80"
+  ],
+  Business: [
+    "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1444653614773-995cb1ef902f?auto=format&fit=crop&w=1200&q=80"
+  ],
+  Tech: [
+    "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1485827404703-89b55fcc595e?auto=format&fit=crop&w=1200&q=80"
+  ],
+  Entertainment: [
+    "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&w=1200&q=80"
+  ],
+  Sports: [
+    "https://images.unsplash.com/photo-1566577739112-5180d4bf9390?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80"
+  ],
+  Health: [
+    "https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1505751172876-fa1923c5c528?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1532938911079-1b06ac7ceec7?auto=format&fit=crop&w=1200&q=80"
+  ],
+  Opinion: [
+    "https://images.unsplash.com/photo-1466611653911-95081537e5b7?auto=format&fit=crop&w=1200&q=80",
+    "https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&w=1200&q=80"
+  ]
+};
+
+function sanitizeArticle(a) {
+  if (!a) return a;
+  const url = a.imageUrl;
+  if (!url || typeof url !== 'string' || url.includes('pixel') || url.includes('tracking') || url.includes('beacon') || url.includes('1x1') || !url.startsWith('http')) {
+    const list = CATEGORY_IMAGES[a.category] || CATEGORY_IMAGES.US;
+    a.imageUrl = list[Math.floor(Math.random() * list.length)];
+  }
+  return a;
+}
 
 // Safe DB Read/Write helper
 class Database {
@@ -227,8 +293,9 @@ class Database {
       // Fallback if empty
       if (!parsed.articles || parsed.articles.length === 0) {
         parsed.articles = SEED_ARTICLES;
-        this.saveData(parsed);
       }
+      parsed.articles.forEach(sanitizeArticle);
+      this.saveData(parsed);
       return parsed;
     } catch (err) {
       console.error('[DB] Error loading database:', err);
@@ -276,16 +343,17 @@ class Database {
       list = list.slice(0, Number(limit));
     }
 
-    return list;
+    return list.map(sanitizeArticle);
   }
 
   getArticle(idOrSlug) {
     const article = this.data.articles.find(a => a.id === idOrSlug || a.slug === idOrSlug);
     if (article) {
+      sanitizeArticle(article);
       article.views = (article.views || 0) + 1;
       this.saveData(this.data);
     }
-    return article;
+    return article ? sanitizeArticle(article) : null;
   }
 
   createArticle(payload) {
@@ -435,9 +503,9 @@ class Database {
     }
 
     if (addedCount > 0) {
-      // Keep database balanced (max 150 articles to stay responsive)
-      if (this.data.articles.length > 150) {
-        this.data.articles = this.data.articles.slice(0, 150);
+      // Keep database balanced (max 300 articles across all categories)
+      if (this.data.articles.length > 300) {
+        this.data.articles = this.data.articles.slice(0, 300);
       }
       this.saveData(this.data);
     }

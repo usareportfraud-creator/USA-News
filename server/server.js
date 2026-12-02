@@ -1,7 +1,14 @@
 import express from 'express';
 import cors from 'cors';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
 import { db } from './db.js';
 import { RssSyncService } from './rssService.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const clientDist = path.join(__dirname, '..', 'client', 'dist');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -22,6 +29,17 @@ function broadcastEvent(eventName, data) {
     }
   }
 }
+
+// Keep-alive heartbeat every 25s to prevent proxy/tunnel disconnections
+setInterval(() => {
+  for (const client of sseClients) {
+    try {
+      client.write(': keep-alive\n\n');
+    } catch {
+      sseClients.delete(client);
+    }
+  }
+}, 25000);
 
 // Initialize RSS Sync Engine
 const rssService = new RssSyncService((event, data) => {
@@ -127,7 +145,6 @@ app.get('/api/stats', (req, res) => {
 // GET & POST Settings
 app.get('/api/settings', (req, res) => {
   const settings = db.getSettings();
-  // Hide passcode from client
   const safeSettings = { ...settings, hasPasscode: Boolean(settings.adminPasscode) };
   delete safeSettings.adminPasscode;
   res.json({ success: true, settings: safeSettings });
@@ -144,8 +161,6 @@ app.post('/api/settings', (req, res) => {
   if (adminPasscode) updates.adminPasscode = adminPasscode;
 
   const updatedSettings = db.updateSettings(updates);
-
-  // Restart auto sync timer with new interval if changed
   rssService.start();
 
   broadcastEvent('settings_updated', { settings: updatedSettings });
@@ -173,13 +188,6 @@ app.post('/api/admin/login', (req, res) => {
 });
 
 // Serve frontend static build if present
-import path from 'path';
-import { fileURLToPath } from 'url';
-const __serverFilename = fileURLToPath(import.meta.url);
-const __serverDirname = path.dirname(__serverFilename);
-const clientDist = path.join(__serverDirname, '..', 'client', 'dist');
-
-import fs from 'fs';
 if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
   app.get('*', (req, res) => {

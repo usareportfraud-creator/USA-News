@@ -18,7 +18,8 @@ import {
   X,
   Sparkles,
   Save,
-  LogOut
+  LogOut,
+  Link as LinkIcon
 } from 'lucide-react';
 import {
   fetchArticles,
@@ -65,6 +66,7 @@ export default function AdminPanel({ onExitAdmin, onLogout, liveConnected }) {
     content: '',
     category: 'US',
     author: 'US News 24 Staff',
+    sourceUrl: '',
     imageUrl: '',
     imageCaption: '',
     isBreaking: false,
@@ -149,6 +151,7 @@ export default function AdminPanel({ onExitAdmin, onLogout, liveConnected }) {
       content: '',
       category: 'US',
       author: 'US News 24 Staff',
+      sourceUrl: '',
       imageUrl: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80',
       imageCaption: '',
       isBreaking: false,
@@ -165,12 +168,27 @@ export default function AdminPanel({ onExitAdmin, onLogout, liveConnected }) {
       content: article.content || '',
       category: article.category || 'US',
       author: article.author || 'US News 24 Staff',
+      sourceUrl: article.sourceUrl || '',
       imageUrl: article.imageUrl || '',
       imageCaption: article.imageCaption || '',
       isBreaking: Boolean(article.isBreaking),
       isFeatured: Boolean(article.isFeatured)
     });
     setIsEditorOpen(true);
+  };
+
+  const handleInsertLink = () => {
+    const rawUrl = window.prompt('Enter target URL (e.g. https://www.reuters.com):', 'https://');
+    if (!rawUrl || rawUrl.trim() === '' || rawUrl.trim() === 'https://') return;
+    const cleanUrl = rawUrl.trim();
+    const rawText = window.prompt('Enter clickable text for this link (leave empty to show the URL):', '');
+    const linkText = (rawText && rawText.trim()) ? rawText.trim() : cleanUrl;
+    const markdownFormatted = `[${linkText}](${cleanUrl})`;
+
+    setFormData(prev => ({
+      ...prev,
+      content: prev.content ? `${prev.content}\n\n${markdownFormatted}` : markdownFormatted
+    }));
   };
 
   const handleSaveArticle = async (e) => {
@@ -182,10 +200,17 @@ export default function AdminPanel({ onExitAdmin, onLogout, liveConnected }) {
 
     try {
       setFormSaving(true);
+      const payload = {
+        ...formData,
+        imageUrl: (formData.imageUrl && formData.imageUrl.trim())
+          ? formData.imageUrl.trim()
+          : 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=1200&q=80'
+      };
+
       if (editingArticleId) {
-        await updateArticle(editingArticleId, formData);
+        await updateArticle(editingArticleId, payload);
       } else {
-        await createArticle(formData);
+        await createArticle(payload);
       }
       setIsEditorOpen(false);
       await loadData();
@@ -500,6 +525,10 @@ export default function AdminPanel({ onExitAdmin, onLogout, liveConnected }) {
                                   src={art.imageUrl}
                                   alt=""
                                   className="w-14 h-10 object-cover rounded shrink-0 bg-zinc-200"
+                                  onError={(e) => {
+                                    e.currentTarget.onerror = null;
+                                    e.currentTarget.src = 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=1200&q=80';
+                                  }}
                                 />
                               ) : (
                                 <div className="w-14 h-10 bg-zinc-200 rounded shrink-0" />
@@ -901,14 +930,66 @@ export default function AdminPanel({ onExitAdmin, onLogout, liveConnected }) {
                 />
               </div>
 
-              {/* Full Content */}
+              {/* External / Wire Reference Source URL */}
               <div>
                 <label className="block text-xs font-bold text-zinc-700 uppercase mb-1">
-                  Full Story Body Text
+                  Source / Reference URL (Optional)
                 </label>
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="url"
+                    placeholder="https://edition.cnn.com/... or https://reuters.com/..."
+                    value={formData.sourceUrl || ''}
+                    onChange={(e) => setFormData({ ...formData, sourceUrl: e.target.value })}
+                    className="w-full bg-zinc-50 border border-zinc-300 rounded px-3 py-1.5 text-xs font-mono focus:outline-none focus:border-red-600"
+                  />
+                  {formData.sourceUrl && (
+                    <a
+                      href={formData.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="p-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded text-xs shrink-0"
+                      title="Test URL in new tab"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
+                <p className="text-[11px] text-zinc-500 mt-1">
+                  Adds a prominent "Source Dispatch" link badge at the bottom of the story.
+                </p>
+              </div>
+
+              {/* Full Content */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-zinc-700 uppercase">
+                    Full Story Body Text
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleInsertLink}
+                    className="flex items-center space-x-1 text-xs bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-bold px-2.5 py-1 rounded border border-zinc-300 transition shadow-2xs"
+                    title="Insert a clickable hyperlink"
+                  >
+                    <LinkIcon className="w-3.5 h-3.5 text-red-600" />
+                    <span>🔗 Add Link to Text</span>
+                  </button>
+                </div>
+
+                {/* Helper info banner */}
+                <div className="mb-2 bg-red-50/70 border border-red-200 rounded p-2 text-[11px] text-zinc-700 leading-snug">
+                  <span className="font-bold text-red-800">💡 How to insert links in text:</span>
+                  <ul className="list-disc ml-4 mt-0.5 space-y-0.5">
+                    <li>Click <strong>"🔗 Add Link to Text"</strong> above, or</li>
+                    <li>Type Markdown: <code className="bg-white px-1 py-0.5 rounded border border-red-200 font-mono text-[10px]">[Click Here](https://example.com)</code>, or</li>
+                    <li>Simply paste any URL directly: <code className="bg-white px-1 py-0.5 rounded border border-red-200 font-mono text-[10px]">https://cnn.com</code> (it automatically turns into a live clickable link).</li>
+                  </ul>
+                </div>
+
                 <textarea
-                  rows="6"
-                  placeholder="Write full article content. Separate paragraphs with double newlines..."
+                  rows="7"
+                  placeholder="Write full article content. Separate paragraphs with double newlines. You can paste URLs or use [Text](https://url)..."
                   value={formData.content}
                   onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                   className="w-full bg-zinc-50 border border-zinc-300 rounded px-3 py-2 text-xs leading-relaxed focus:outline-none focus:border-red-600 font-serif"

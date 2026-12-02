@@ -11,6 +11,15 @@ import Footer from './components/Footer';
 import { fetchArticles, fetchTicker, subscribeToLiveUpdates } from './api';
 import { Radio } from 'lucide-react';
 
+const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=1200&q=80';
+
+function getDisplayImage(url) {
+  if (!url || typeof url !== 'string' || url.includes('pixel') || url.includes('tracking') || !url.startsWith('http')) {
+    return FALLBACK_IMAGE;
+  }
+  return url;
+}
+
 export default function App() {
   const [currentRoute, setCurrentRoute] = useState(window.location.pathname);
   const [articles, setArticles] = useState([]);
@@ -27,23 +36,6 @@ export default function App() {
   // Real-time live status & toast
   const [liveConnected, setLiveConnected] = useState(false);
   const [liveToast, setLiveToast] = useState(null);
-
-  // Listen to browser Back/Forward buttons
-  useEffect(() => {
-    const handlePopState = () => {
-      setCurrentRoute(window.location.pathname);
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-
-  const navigateTo = (path) => {
-    if (window.location.pathname !== path) {
-      window.history.pushState({}, '', path);
-    }
-    setCurrentRoute(path);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
 
   const loadData = useCallback(async () => {
     try {
@@ -62,8 +54,41 @@ export default function App() {
     loadData();
   }, [loadData]);
 
-  // Connect to live SSE Stream for instant auto updates
+  // Listen to browser Back/Forward buttons and deep link sync
   useEffect(() => {
+    const handlePopState = () => {
+      setCurrentRoute(window.location.pathname);
+      const params = new URLSearchParams(window.location.search);
+      const artId = params.get('article');
+      if (artId && articles.length > 0) {
+        const found = articles.find(a => a.id === artId || a.slug === artId);
+        if (found) setSelectedArticle(found);
+      } else if (!artId) {
+        setSelectedArticle(null);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [articles]);
+
+  // Check URL search params for deep-linked article on initial load
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const artId = params.get('article');
+    if (artId && articles.length > 0) {
+      const found = articles.find(a => a.id === artId || a.slug === artId);
+      if (found) setSelectedArticle(found);
+    }
+  }, [articles]);
+
+  // Connect to live SSE Stream for instant auto updates + auto polling every 45s
+  useEffect(() => {
+    // 1. Continuous auto-refresh timer every 30 seconds
+    const autoRefreshTimer = setInterval(() => {
+      loadData();
+    }, 30000);
+
+    // 2. Real-time instant SSE stream listener
     const unsubscribe = subscribeToLiveUpdates((eventType, data) => {
       setLiveConnected(true);
 
@@ -87,17 +112,37 @@ export default function App() {
     });
 
     setLiveConnected(true);
-    return () => unsubscribe();
+    return () => {
+      clearInterval(autoRefreshTimer);
+      unsubscribe();
+    };
   }, [loadData]);
+
+  const navigateTo = (path) => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setCurrentRoute(path);
+    setSelectedArticle(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleSelectCategory = (cat) => {
     setActiveCategory(cat);
     setSelectedArticle(null);
+    window.history.pushState({}, '', window.location.pathname);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleSelectArticle = (article) => {
     setSelectedArticle(article);
+    window.history.pushState({}, '', `?article=${article.id}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBackToFront = () => {
+    setSelectedArticle(null);
+    window.history.pushState({}, '', window.location.pathname);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -163,7 +208,6 @@ export default function App() {
       <Header
         activeCategory={activeCategory}
         onSelectCategory={handleSelectCategory}
-        onOpenAdmin={() => navigateTo('/admin')}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         liveConnected={liveConnected}
@@ -184,7 +228,7 @@ export default function App() {
           <ArticleDetail
             article={selectedArticle}
             relatedArticles={articles.filter(a => a.category === selectedArticle.category)}
-            onBack={() => setSelectedArticle(null)}
+            onBack={handleBackToFront}
             onSelectArticle={handleSelectArticle}
           />
         ) : (
@@ -222,10 +266,14 @@ export default function App() {
                         <div>
                           <div className="relative aspect-[16/10] overflow-hidden rounded-xs mb-3 bg-zinc-100">
                             <img
-                              src={art.imageUrl}
+                              src={getDisplayImage(art.imageUrl)}
                               alt={art.title}
                               className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                               loading="lazy"
+                              onError={(e) => {
+                                e.currentTarget.onerror = null;
+                                e.currentTarget.src = FALLBACK_IMAGE;
+                              }}
                             />
                             <span className="absolute top-2 left-2 bg-black/80 text-white text-[10px] font-bold px-1.5 py-0.5 uppercase tracking-wider rounded-xs">
                               {art.category}
@@ -317,7 +365,6 @@ export default function App() {
       {/* CNN Deep Footer */}
       <Footer
         onSelectCategory={handleSelectCategory}
-        onOpenAdmin={() => navigateTo('/admin')}
       />
     </div>
   );

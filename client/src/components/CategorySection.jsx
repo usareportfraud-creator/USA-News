@@ -10,6 +10,13 @@ function timeAgo(dateString) {
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
+function getDisplayImage(url) {
+  if (!url || typeof url !== 'string' || url.includes('pixel') || url.includes('tracking') || !url.startsWith('http')) {
+    return 'https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?auto=format&fit=crop&w=1200&q=80';
+  }
+  return url;
+}
+
 export default function CategorySection({ title, articles, onSelectArticle, onSeeMore }) {
   if (!articles || articles.length === 0) return null;
 
@@ -46,10 +53,14 @@ export default function CategorySection({ title, articles, onSelectArticle, onSe
               <div>
                 <div className="relative aspect-[16/10] overflow-hidden rounded-xs mb-3 bg-zinc-100">
                   <img
-                    src={art.imageUrl}
+                    src={getDisplayImage(art.imageUrl)}
                     alt={art.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                     loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = 'https://images.unsplash.com/photo-1540910419892-4a36d2c3266c?auto=format&fit=crop&w=1200&q=80';
+                    }}
                   />
                   {art.isBreaking && (
                     <span className="absolute top-2 left-2 bg-red-600 text-white text-[10px] font-black px-1.5 py-0.5 uppercase tracking-wider rounded-xs">

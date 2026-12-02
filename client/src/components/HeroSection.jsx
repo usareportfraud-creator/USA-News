@@ -10,6 +10,13 @@ function timeAgo(dateString) {
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
+function getDisplayImage(url, fallback) {
+  if (!url || typeof url !== 'string' || url.includes('pixel') || url.includes('tracking') || !url.startsWith('http')) {
+    return fallback || 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80';
+  }
+  return url;
+}
+
 export default function HeroSection({ articles, onSelectArticle }) {
   if (!articles || articles.length === 0) return null;
 
@@ -55,10 +62,14 @@ export default function HeroSection({ articles, onSelectArticle }) {
                 {/* Hero Wide Photo */}
                 <div className="relative overflow-hidden rounded-xs mb-3 aspect-[16/9] bg-zinc-100 shadow-xs">
                   <img
-                    src={lead.imageUrl}
+                    src={getDisplayImage(lead.imageUrl)}
                     alt={lead.title}
                     className="w-full h-full object-cover group-hover:scale-102 transition duration-500 ease-out"
                     loading="eager"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1200&q=80';
+                    }}
                   />
                   {lead.imageCaption && (
                     <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 text-[11px] text-zinc-300">
@@ -115,10 +126,14 @@ export default function HeroSection({ articles, onSelectArticle }) {
               >
                 <div className="relative aspect-[16/10] overflow-hidden rounded-xs mb-2.5 bg-zinc-100">
                   <img
-                    src={article.imageUrl}
+                    src={getDisplayImage(article.imageUrl, 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80')}
                     alt={article.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                     loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80';
+                    }}
                   />
                   <span className="absolute top-2 left-2 bg-black/85 text-white text-[10px] font-bold px-1.5 py-0.5 uppercase tracking-wider rounded-xs">
                     {article.category}

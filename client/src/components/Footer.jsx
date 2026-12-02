@@ -1,7 +1,7 @@
 import React from 'react';
-import { Globe, Shield, ArrowUp } from 'lucide-react';
+import { Globe, ArrowUp } from 'lucide-react';
 
-export default function Footer({ onSelectCategory, onOpenAdmin }) {
+export default function Footer({ onSelectCategory }) {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -25,16 +25,8 @@ export default function Footer({ onSelectCategory, onOpenAdmin }) {
 
           <div className="flex items-center space-x-4">
             <button
-              onClick={onOpenAdmin}
-              className="flex items-center space-x-1.5 text-zinc-400 hover:text-white transition font-semibold"
-            >
-              <Shield className="w-3.5 h-3.5 text-red-500" />
-              <span>Editorial Newsroom Admin</span>
-            </button>
-            <span className="text-zinc-700">|</span>
-            <button
               onClick={scrollToTop}
-              className="flex items-center space-x-1 text-zinc-400 hover:text-white transition font-semibold"
+              className="flex items-center space-x-1.5 text-zinc-400 hover:text-white transition font-semibold"
             >
               <span>Back to Top</span>
               <ArrowUp className="w-3.5 h-3.5" />
